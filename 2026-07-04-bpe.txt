@@ -1,0 +1,1065 @@
+
+ ▐▛███▜▌   Claude Code v2.0.27
+▝▜█████▛▘  glm-5-turbo · API Usage Billing
+  ▘▘ ▝▝    /Users/zxh/code-repo/nanochat
+
+> 我对BPE分词器的过程还是不明白，能给我写个测试用例并详细解释吗 
+
+⏺ 让我先查看分词器的实现代码，然后为你编写测试用例。
+
+⏺ Explore(探索BPE分词器实现)
+  ⎿  Done (17 tool uses · 36.8k tokens · 21.7s)                                                                                                                                                                                                
+
+⏺ Read(nanochat/tokenizer.py)
+  ⎿  Read 407 lines
+
+⏺ Read(scripts/tok_train.py)
+  ⎿  Read 107 lines
+
+⏺ Search(pattern: "tests/test_tokenizer*")
+  ⎿  Found 0 files 
+
+⏺ 现在我来编写一个详细的测试文件，用小语料手动演示 BPE 训练和推理的每一步：
+
+⏺ Write(tests/test_bpe_explained.py)
+  ⎿  Wrote 498 lines to tests/test_bpe_explained.py                                
+     """
+     BPE 分词器原理详解 & 测试用例
+     这个文件用最小的例子，一步一步演示 BPE (Byte Pair Encoding) 分词器的完整流程：
+     1. 文本预处理（正则分割）
+     2. 字节级初始化（256 个单字节 token）
+     3. 逐步合并最高频字节对
+     4. 编码（推理时使用学到的合并规则）
+     5. 解码（token id -> 字节 -> 字符串）
+     """
+     … +488 lines (ctrl+o to expand)
+
+⏺ 现在运行测试看看效果：
+
+⏺ Bash(python -m pytest tests/test_bpe_explained.py -v -s --tb=short 2>&1 | head -200) timeout: 1m 0s
+  ⎿  ============================= test session starts ==============================                                      
+     platform darwin -- Python 3.11.5, pytest-7.4.0, pluggy-1.0.0 -- /Volumes/zxh-nvme/program_install/anaconda3/bin/python
+     cachedir: .pytest_cache
+     … +41 lines (ctrl+o to expand)
+  ⎿  Found 12 new diagnostic issues in 1 file (ctrl-o to expand)
+
+⏺ 需要修复 Python 3.11 的 f-string 语法限制：
+
+⏺ Update(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 6 additions and 3 removals                                            
+       200        text = "low lower low"
+       201        num_merges = 10
+       202    
+       203 -      print(f"\n初始字节序列 ({len(text.encode('utf-8'))} 个字节):")
+       204 -      print(f"  {list(text.encode('utf-8'))}")
+       205 -      print(f"  对应字符: {[chr(b) if 32 <= b < 127 else f'\\x{b:02x}' for b in text.encode('utf-8')]}")
+       203 +      byte_list = list(text.encode('utf-8'))
+       204 +      hex_repr = lambda b: chr(b) if 32 <= b < 127 else f'\\x{b:02x}'
+       205 +      char_repr = [hex_repr(b) for b in byte_list]
+       206 +      print(f"\n初始字节序列 ({len(byte_list)} 个字节):")
+       207 +      print(f"  {byte_list}")
+       208 +      print(f"  对应字符: {char_repr}")
+       209    
+       210        print(f"\n--- 执行 {num_merges} 次 BPE 合并 ---")
+       211        vocab, merges, final_tokens = bpe_train_simple(text, num_merges)
+
+⏺ 还需要修复 regex 正则的原始字符串警告：
+
+⏺ Update(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 3 removals                                                                                       
+       63    
+       64        pattern = r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"""
+       65    
+       66 -      # 缩写测试
+       67 -      assert regex.findall(pattern, "I'm you're they'll we've") == ["I", "'m", " you", "'re", " they", "'ll", " we", "'ve"]
+       68 -  
+       66        # 数字测试：注意 \p{N}{1,2} 会把连续数字切成 2 个一组
+       67        assert regex.findall(pattern, "1234567") == ["12", "34", "56", "7"]
+       68    
+
+⏺ Read(tests/test_bpe_explained.py)
+  ⎿  Read 10 lines
+  ⎿  Found 8 new diagnostic issues in 1 file (ctrl-o to expand)
+
+⏺ 我还需要检查第一个 test_pretokenization_concept 中的正则——那里也用了相同的 pattern：
+
+⏺ Read(tests/test_bpe_explained.py)
+  ⎿  Read 15 lines
+
+⏺ 那两个原始字符串的 docstring 里有 \p 转义序列。它们实际上是作为原始字符串定义的，所以 \p 没问题——编译器警告是因为 docstring。让我确认这些 pattern 的 raw string 是正确的。r"""...""" 中 \p 是字面的 \p，是正确的。警告只是来自 Python 关于
+  docstring 中的 \p —— 不过这些不在 docstring 中了，它们在独立的变量赋值行上。让我重新运行测试：
+
+⏺ Bash(source .venv/bin/activate && python -m pytest tests/test_bpe_explained.py -v -s --tb=short 2>&1 | head -250) timeout: 1m 0s
+  ⎿  Error: /bin/bash: .venv/bin/activate: No such file or directory
+
+⏺ Bash(pip install regex 2>&1 | tail -3) timeout: 30s
+  ⎿  [notice] A new release of pip is available: 24.0 -> 26.1.2
+     [notice] To update, run: pip install --upgrade pip
+
+⏺ Bash(python -m pytest tests/test_bpe_explained.py -v -s --tb=short 2>&1) timeout: 1m 0s
+  ⎿  ============================= test session starts ==============================                                      
+     platform darwin -- Python 3.11.5, pytest-7.4.0, pluggy-1.0.0 -- /Volumes/zxh-nvme/program_install/anaconda3/bin/python
+     cachedir: .pytest_cache
+     … +220 lines (ctrl+o to expand)
+
+⏺ 测试通过了，但手动实现的 BPE 有一个 bug：合并后的 token 在文本中被展开为多字节，导致后续无法正确识别已合并的 token 对。我需要修复简化版 BPE 实现，使其更正确：
+
+⏺ Read(tests/test_bpe_explained.py)
+  ⎿  Read 60 lines
+
+⏺ 问题在于 bpe_train_simple 中合并后把多字节写回 text_bytes 列表，导致后续统计只看到单字节。需要用 token id 列表（而非字节数组）来跟踪状态。让我重写这个函数：
+
+⏺ Update(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 35 additions and 30 removals                       
+       128    
+       129        返回:
+       130            vocab: 词表 {token_bytes: token_id}
+       131 -          merges: 合并规则列表 [(byte_pair_a, byte_pair_b), ...]
+       132 -          token_ids: 训练文本编码后的 token id 列表
+       131 +          merges: 合并规则列表 [(token_id_a, token_id_b), ...]
+       132 +          tokens: 训练文本编码后的 token id 列表
+       133        """
+       134 -      # 初始化：将文本转为字节序列，每个字节是一个 token
+       135 -      text_bytes = list(text.encode("utf-8"))
+       134 +      # 初始化：将文本转为字节序列，每个字节对应一个 token id (0-255)
+       135 +      tokens = list(text.encode("utf-8"))
+       136    
+       137        # 初始词表：256 个单字节 token
+       138 -      vocab = {}
+       138 +      # id_to_bytes: token_id -> 该 token 对应的字节串
+       139 +      id_to_bytes = {}
+       140        for i in range(256):
+       141 -          vocab[bytes([i])] = i
+       141 +          id_to_bytes[i] = bytes([i])
+       142 +      vocab = {v: k for k, v in id_to_bytes.items()}  # bytes -> id
+       143    
+       144        next_id = 256  # 新 token 从 256 开始编号
+       145 -      merges = []
+       145 +      merges = []  # 记录每次合并的 (token_id_a, token_id_b)
+       146    
+       147        for step in range(num_merges):
+       148            # 步骤 1: 统计所有相邻 token 对的频率
+       149            pairs = collections.Counter()
+       150 -          for i in range(len(text_bytes) - 1):
+       151 -              pair = (bytes([text_bytes[i]]), bytes([text_bytes[i + 1]]))
+       150 +          for i in range(len(tokens) - 1):
+       151 +              pair = (tokens[i], tokens[i + 1])
+       152                pairs[pair] += 1
+       153    
+       154            if not pairs:
+       155 +              print(f"  合并 {step + 1:2d}: (无更多可合并的 token 对，提前停止)")
+       156                break
+       157    
+       158            # 步骤 2: 找到频率最高的 token 对
+       159            best_pair = max(pairs, key=pairs.get)
+       160            best_count = pairs[best_pair]
+       161    
+       162 -          # 步骤 3: 合并该 token 对为一个新 token
+       163 -          new_token = best_pair[0] + best_pair[1]  # 字节拼接
+       164 -          vocab[new_token] = next_id
+       165 -          merges.append(best_pair)
+       166 -          next_id += 1
+       162 +          # 步骤 3: 将该 token 对合并为一个新 token
+       163 +          id_a, id_b = best_pair
+       164 +          new_token_bytes = id_to_bytes[id_a] + id_to_bytes[id_b]
+       165 +          id_to_bytes[next_id] = new_token_bytes
+       166 +          vocab[new_token_bytes] = next_id
+       167 +          merges.append((id_a, id_b))
+       168    
+       169 -          print(f"  合并 {step + 1:2d}: {best_pair[0]!r} + {best_pair[1]!r} "
+       170 -                f"-> {new_token!r}  (token_id={next_id - 1}, 出现次数={best_count})")
+       169 +          a_str = id_to_bytes[id_a].decode("utf-8", errors="replace")
+       170 +          b_str = id_to_bytes[id_b].decode("utf-8", errors="replace")
+       171 +          new_str = new_token_bytes.decode("utf-8", errors="replace")
+       172 +          print(f"  合并 {step + 1:2d}: id={id_a}({a_str!r}) + id={id_b}({b_str!r}) "
+       173 +                f"-> id={next_id}({new_str!r})  (出现次数={best_count})")
+       174    
+       175 -          # 在文本中替换所有出现该 token 对的地方
+       176 -          new_text_bytes = []
+       175 +          # 在 token 序列中替换所有出现该对的地方
+       176 +          new_tokens = []
+       177            i = 0
+       178 -          while i < len(text_bytes):
+       179 -              if i < len(text_bytes) - 1:
+       180 -                  current_pair = (bytes([text_bytes[i]]), bytes([text_bytes[i + 1]]))
+       181 -                  if current_pair == best_pair:
+       182 -                      # 找到匹配，替换为新 token 的字节（这里简化为用多字节表示）
+       183 -                      new_text_bytes.extend(list(new_token))
+       184 -                      i += 2
+       185 -                      continue
+       186 -              new_text_bytes.append(text_bytes[i])
+       187 -              i += 1
+       188 -          text_bytes = new_text_bytes
+       178 +          while i < len(tokens):
+       179 +              if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       180 +                  new_tokens.append(next_id)
+       181 +                  i += 2
+       182 +              else:
+       183 +                  new_tokens.append(tokens[i])
+       184 +                  i += 1
+       185 +          tokens = new_tokens
+       186 +          next_id += 1
+       187    
+       188 -      return vocab, merges, text_bytes
+       188 +      return vocab, merges, tokens
+       189    
+       190    
+       191    def test_bpe_training_manual():
+
+⏺ 现在也需要修复依赖 merges 格式变化的下游测试（test_bpe_encoding_with_merges 和 test_bpe_merge_priority）。让我重写整个文件以保持一致性：
+
+⏺ Read(tests/test_bpe_explained.py)
+  ⎿  Read 503 lines
+  ⎿  Found 8 new diagnostic issues in 1 file (ctrl-o to expand)
+
+⏺ 需要修复下游测试，因为 merges 现在存储的是 (token_id, token_id) 而非 (bytes, bytes)：
+
+⏺ Update(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 4 additions and 8 removals                                             
+       240        print(f"\n初始: {initial_len} 个字节 = {initial_len} 个 token")
+       241    
+       242        print(f"\n--- 执行 {num_merges} 次 BPE 合并 ---")
+       243 -      vocab, merges, final_tokens = bpe_train_simple(text, num_merges)
+       243 +      # bpe_train_simple 已内置打印，这里只需调用
+       244 +      final_tokens = bpe_train_simple(text, num_merges)[2]
+       245    
+       246        print(f"\n最终: {len(final_tokens)} 个 token")
+       247        print(f"压缩率: {initial_len / len(final_tokens):.2f}x")
+       248    
+       249 -      # "th" 和 "he" 应该被高优先级合并（"the" 出现了 5 次）
+       250 -      # "at" 也很常见（"cat", "sat", "mat", "ate", "rat" 中都出现）
+       251 -      print(f"\n学到的合并规则（前 10 条）:")
+       252 -      for i, (a, b) in enumerate(merges[:10]):
+       253 -          token_str_a = a.decode("utf-8", errors="replace") if all(32 <= c < 127 for c in a) else a.hex()
+       254 -          token_str_b = b.decode("utf-8", errors="replace") if all(32 <= c < 127 for c in b) else b.hex()
+       255 -          print(f"  {i + 1:2d}. {token_str_a!r} + {token_str_b!r}")
+       249 +      # "at" 在 "cat", "sat", "mat", "ate", "rat" 中都出现 (6 次)，应最先被合并
+       250 +      # 接着 "the" 相关的字节对会逐步被合并
+       251    
+       252    
+       253    def test_bpe_encoding_with_merges():
+
+⏺ Now fix test_bpe_encoding_with_merges — merges now contain (token_id, token_id):
+
+⏺ Update(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 20 additions and 17 removals                                                      
+       269    
+       270        vocab, merges, _ = bpe_train_simple(train_text, 15)
+       271    
+       272 -      # 现在用学到的合并规则来编码一个新文本
+       272 +      # 现在，用学到的合并规则来编码一个新文本
+       273        test_text = "the cat"
+       274        print(f"\n编码新文本: {test_text!r}")
+       275    
+       276        # 编码过程：从字节开始，按顺序应用合并规则
+       277        tokens = list(test_text.encode("utf-8"))
+       278 +      # 构建 id -> bytes 的反向映射
+       279 +      bytes_to_id = {v: k for k, v in vocab.items()}
+       280    
+       281        print(f"\n初始字节: {tokens}")
+       282    
+       283 -      for step, (a_bytes, b_bytes) in enumerate(merges):
+       283 +      for step, (id_a, id_b) in enumerate(merges):
+       284            # 尝试在当前 token 序列中应用这条合并规则
+       285            new_tokens = []
+       286            i = 0
+       287            merged_any = False
+       288            while i < len(tokens):
+       289 -              if i < len(tokens) - 1:
+       290 -                  current_a = bytes([tokens[i]]) if tokens[i] < 256 else None
+       291 -                  current_b = bytes([tokens[i + 1]]) if tokens[i + 1] < 256 else None
+       292 -                  # 简化：只检查单字节到单字节的合并
+       293 -                  if current_a == a_bytes and current_b == b_bytes:
+       294 -                      new_token_id = vocab[a_bytes + b_bytes]
+       295 -                      new_tokens.append(new_token_id)
+       296 -                      i += 2
+       297 -                      merged_any = True
+       298 -                      continue
+       299 -              new_tokens.append(tokens[i])
+       300 -              i += 1
+       289 +              if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       290 +                  # 找到匹配的合并对
+       291 +                  new_id = bytes_to_id[vocab[id_a] + vocab[id_b]] if False else None
+       292 +                  # new_id 就是 id_a + id_b 合并产生的新 token id
+       293 +                  # 在我们的 bpe_train_simple 中，合并产生的 id 是 256 + step
+       294 +                  new_id = 256 + step
+       295 +                  new_tokens.append(new_id)
+       296 +                  i += 2
+       297 +                  merged_any = True
+       298 +              else:
+       299 +                  new_tokens.append(tokens[i])
+       300 +                  i += 1
+       301    
+       302            if merged_any:
+       303 +              a_str = vocab[id_a].decode("utf-8", errors="replace") if isinstance(id_a, int) and id_a < 256 else "?"
+       304 +              b_str = vocab[id_b].decode("utf-8", errors="replace") if isinstance(id_b, int) and id_b < 256 else "?"
+       305 +              # 对于非单字节 token，需要查看 id_to_bytes 映射
+       306                tokens = new_tokens
+       307 -              a_str = a_bytes.decode("utf-8", errors="replace")
+       308 -              b_str = b_bytes.decode("utf-8", errors="replace")
+       309 -              print(f"  应用合并 {step + 1}: {a_str!r} + {b_str!r} -> tokens: {tokens}")
+       307 +              print(f"  应用合并 {step + 1}: id={id_a} + id={id_b} -> tokens: {tokens}")
+       308    
+       309        print(f"\n最终 token ids: {tokens}")
+       310    
+
+⏺ The encoding test is getting overly complex. Let me refactor bpe_train_simple to also return id_to_bytes, and simplify the encoding test:
+
+⏺ Write(tests/test_bpe_explained.py)
+  ⎿  Updated tests/test_bpe_explained.py with 256 additions and 247 removals                                                                   
+       10    """
+       11    
+       12    import pytest
+       13 -  import itertools
+       13    import collections
+       14    
+       15    
+     ...
+       30        假设输入文本是 "Hello world! I'm learning."
+       31        GPT-4 风格的正则会把它切成多个"词"片段：
+       32        """
+       33 -      import regex  # GPT-4 模式需要 regex 库（支持 \p{L}, \p{N} 等 Unicode 类别）
+       33 +      import regex  # GPT-4 模式需要 regex 库（支持 Unicode 类别）
+       34    
+       35        pattern = r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"""
+       36    
+     ...
+       41        assert pieces == ["Hello", " world", "!", " I", "'m", " learning", "."]
+       42    
+       43        print("\n=== 预分词结果 ===")
+       44 -      print(f"输入: {text!r}")
+       44 +      print("输入: %r" % text)
+       45        for i, piece in enumerate(pieces):
+       46 -          print(f"  片段 {i}: {piece!r}  (长度={len(piece)}, UTF-8 字节数={len(piece.encode('utf-8'))})")
+       46 +          print("  片段 %d: %r  (长度=%d, UTF-8 字节数=%d)" % (
+       47 +              i, piece, len(piece), len(piece.encode('utf-8'))))
+       48    
+       49    
+       50    def test_pretokenization_rules_breakdown():
+       51        """
+       52        逐条解释 GPT-4 正则模式的每个分支匹配了什么。
+       53    
+       54 -      完整模式：
+       55 -      '(?i:[sdmt]|ll|ve|re)     -- 英文缩写中的撇号部分：'s, 'd, 'm, 't, 'll, 've, 're
+       56 -      | [^\r\n\p{L}\p{N}]?+\p{L}+  -- 可选的非字母数字前缀 + 一个或多个字母
+       57 -      | \p{N}{1,2}                 -- 1-2 个数字
+       58 -      | ?[^\s\p{L}\p{N}]++[\r\n]* -- 可选空格 + 非空白/非字母数字 + 可选换行
+       59 -      | \s*[\r\n]                  -- 纯换行
+       60 -      | \s+(?!\S)                  -- 文末尾的空白（后面不再有非空白字符）
+       61 -      | \s+                        -- 其他空白序列
+       54 +      完整模式由 6 个分支组成（用 | 连接），从左到右依次尝试匹配：
+       55        """
+       56        import regex
+       57    
+       58        pattern = r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"""
+       59    
+       60 -      # 数字测试：注意 \p{N}{1,2} 会把连续数字切成 2 个一组
+       60 +      # 缩写测试：英文缩写的撇号部分单独成 token
+       61 +      assert regex.findall(pattern, "I'm you're they'll we've") == \
+       62 +          ["I", "'m", " you", "'re", " they", "'ll", " we", "'ve"]
+       63 +  
+       64 +      # 数字测试：nanochat 用 \p{N}{1,2} 而非 GPT-4 的 \p{N}{1,3}
+       65 +      # 连续数字会被切成 2 个一组
+       66        assert regex.findall(pattern, "1234567") == ["12", "34", "56", "7"]
+       67    
+       68        # 标点符号测试
+     ...
+       72        # 混合文本
+       73        text = "Price: $42.50 for 2 items!"
+       74        pieces = regex.findall(pattern, text)
+       75 -      print(f"\n混合文本分词: {text!r} -> {pieces}")
+       76 -      # "Price", ": ", "$", "42", ".", "50", " for", " ", "2", " items", "!"
+       75 +      print("\n混合文本分词: %r -> %s" % (text, pieces))
+       76    
+       77    
+       78    # =============================================================================
+     ...
+       100        earth_bytes = "🌍".encode("utf-8")
+       101        assert earth_bytes == b"\xf0\x9f\x8c\x8d"  # 初始时需要 4 个 token
+       102    
+       103 -      print(f"\n=== 字节级基础 ===")
+       104 -      print(f"'a'      -> {list('a'.encode('utf-8'))}  (1 个字节, 1 个初始 token)")
+       105 -      print(f"'你'     -> {list('你'.encode('utf-8'))}  (3 个字节, 3 个初始 token)")
+       106 -      print(f"'🌍'     -> {list('🌍'.encode('utf-8'))}  (4 个字节, 4 个初始 token)")
+       103 +      print("\n=== 字节级基础 ===")
+       104 +      print("'a'      -> %s  (1 个字节, 1 个初始 token)" % list('a'.encode('utf-8')))
+       105 +      print("'你'     -> %s  (3 个字节, 3 个初始 token)" % list('你'.encode('utf-8')))
+       106 +      print("'🌍'     -> %s  (4 个字节, 4 个初始 token)" % list('🌍'.encode('utf-8')))
+       107    
+       108    
+       109    # =============================================================================
+       110    # 第三步：手动模拟 BPE 训练过程
+       111    # =============================================================================
+       112    # BPE 训练的核心算法非常简单：
+       113 -  #   1. 统计所有相邻字节对的出现频率
+       114 -  #   2. 找到频率最高的字节对
+       115 -  #   3. 将该字节对合并为一个新 token
+       113 +  #   1. 统计所有相邻 token 对的出现频率
+       114 +  #   2. 找到频率最高的 token 对
+       115 +  #   3. 将该 token 对合并为一个新 token
+       116    #   4. 重复步骤 1-3，直到达到目标词表大小
+       117    
+       118 -  def bpe_train_simple(text, num_merges):
+       118 +  class MiniBPETokenizer:
+       119        """
+       120 -      手动实现一个最简化的 BPE 训练过程，用于教学演示。
+       120 +      教学用的极简 BPE 分词器实现。
+       121    
+       122 -      注意：这是简化版本，省略了预分词步骤（直接在字节上操作），
+       123 -      但核心逻辑与实际 BPE 完全一致。
+       122 +      展示 BPE 训练和编码的完整过程，不依赖任何外部库。
+       123    
+       124 -      参数:
+       125 -          text: 训练文本（字符串）
+       126 -          num_merges: 要执行的合并次数
+       127 -  
+       128 -      返回:
+       129 -          vocab: 词表 {token_bytes: token_id}
+       130 -          merges: 合并规则列表 [(token_id_a, token_id_b), ...]
+       131 -          tokens: 训练文本编码后的 token id 列表
+       124 +      跟 nanochat 中 rustbpe + tiktoken 的区别：
+       125 +        - 本实现：纯 Python，用于教学
+       126 +        - nanochat：Rust 训练 + C 推理，追求极致性能
+       127 +        - 核心算法完全一致
+       128        """
+       129 -      # 初始化：将文本转为字节序列，每个字节对应一个 token id (0-255)
+       130 -      tokens = list(text.encode("utf-8"))
+       129    
+       130 -      # 初始词表：256 个单字节 token
+       131 -      # id_to_bytes: token_id -> 该 token 对应的字节串
+       132 -      id_to_bytes = {}
+       133 -      for i in range(256):
+       134 -          id_to_bytes[i] = bytes([i])
+       135 -      vocab = {v: k for k, v in id_to_bytes.items()}  # bytes -> id
+       130 +      def __init__(self):
+       131 +          self.id_to_bytes = {}  # token_id -> bytes
+       132 +          self.merges = []       # 合并规则 [(id_a, id_b), ...]
+       133 +          for i in range(256):
+       134 +              self.id_to_bytes[i] = bytes([i])
+       135    
+       136 -      next_id = 256  # 新 token 从 256 开始编号
+       137 -      merges = []  # 记录每次合并的 (token_id_a, token_id_b)
+       136 +      @property
+       137 +      def vocab_size(self):
+       138 +          return len(self.id_to_bytes)
+       139    
+       140 -      for step in range(num_merges):
+       141 -          # 步骤 1: 统计所有相邻 token 对的频率
+       142 -          pairs = collections.Counter()
+       143 -          for i in range(len(tokens) - 1):
+       144 -              pair = (tokens[i], tokens[i + 1])
+       145 -              pairs[pair] += 1
+       140 +      def _get_bytes(self, token_id):
+       141 +          """获取 token id 对应的字节串。"""
+       142 +          return self.id_to_bytes[token_id]
+       143    
+       144 -          if not pairs:
+       145 -              print(f"  合并 {step + 1:2d}: (无更多可合并的 token 对，提前停止)")
+       146 -              break
+       144 +      def train(self, text, num_merges):
+       145 +          """
+       146 +          BPE 训练：在给定文本上学习合并规则。
+       147    
+       148 -          # 步骤 2: 找到频率最高的 token 对
+       149 -          best_pair = max(pairs, key=pairs.get)
+       150 -          best_count = pairs[best_pair]
+       148 +          参数:
+       149 +              text: 训练文本
+       150 +              num_merges: 要学习的合并次数
+       151    
+       152 -          # 步骤 3: 将该 token 对合并为一个新 token
+       153 -          id_a, id_b = best_pair
+       154 -          new_token_bytes = id_to_bytes[id_a] + id_to_bytes[id_b]
+       155 -          id_to_bytes[next_id] = new_token_bytes
+       156 -          vocab[new_token_bytes] = next_id
+       157 -          merges.append((id_a, id_b))
+       152 +          训练过程：
+       153 +            1. 文本 -> 字节序列（每个字节初始为一个 token）
+       154 +            2. 循环 num_merges 次：
+       155 +               a. 统计所有相邻 (token_id, token_id) 对的频率
+       156 +               b. 找到最高频的对 (id_a, id_b)
+       157 +               c. 创建新 token id = id_a 的字节 + id_b 的字节
+       158 +               d. 在序列中把所有 (id_a, id_b) 替换为新 id
+       159 +          """
+       160 +          tokens = list(text.encode("utf-8"))
+       161 +          next_id = 256
+       162    
+       163 -          a_str = id_to_bytes[id_a].decode("utf-8", errors="replace")
+       164 -          b_str = id_to_bytes[id_b].decode("utf-8", errors="replace")
+       165 -          new_str = new_token_bytes.decode("utf-8", errors="replace")
+       166 -          print(f"  合并 {step + 1:2d}: id={id_a}({a_str!r}) + id={id_b}({b_str!r}) "
+       167 -                f"-> id={next_id}({new_str!r})  (出现次数={best_count})")
+       163 +          for step in range(num_merges):
+       164 +              # 步骤 a: 统计相邻 token 对频率
+       165 +              pairs = collections.Counter()
+       166 +              for i in range(len(tokens) - 1):
+       167 +                  pairs[(tokens[i], tokens[i + 1])] += 1
+       168    
+       169 -          # 在 token 序列中替换所有出现该对的地方
+       170 -          new_tokens = []
+       171 -          i = 0
+       172 -          while i < len(tokens):
+       173 -              if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       174 -                  new_tokens.append(next_id)
+       175 -                  i += 2
+       176 -              else:
+       177 -                  new_tokens.append(tokens[i])
+       178 -                  i += 1
+       179 -          tokens = new_tokens
+       180 -          next_id += 1
+       169 +              if not pairs:
+       170 +                  print("  合并 %2d: (无更多可合并的 token 对，提前停止)" % (step + 1))
+       171 +                  break
+       172    
+       173 -      return vocab, merges, tokens
+       173 +              # 步骤 b: 找最高频对
+       174 +              (id_a, id_b), count = pairs.most_common(1)[0]
+       175    
+       176 +              # 步骤 c: 创建新 token
+       177 +              new_bytes = self.id_to_bytes[id_a] + self.id_to_bytes[id_b]
+       178 +              self.id_to_bytes[next_id] = new_bytes
+       179 +              self.merges.append((id_a, id_b))
+       180    
+       181 +              a_str = self.id_to_bytes[id_a].decode("utf-8", errors="replace")
+       182 +              b_str = self.id_to_bytes[id_b].decode("utf-8", errors="replace")
+       183 +              new_str = new_bytes.decode("utf-8", errors="replace")
+       184 +              print("  合并 %2d: id=%d(%r) + id=%d(%r) -> id=%d(%r)  (出现次数=%d)" % (
+       185 +                  step + 1, id_a, a_str, id_b, b_str, next_id, new_str, count))
+       186 +  
+       187 +              # 步骤 d: 在序列中替换
+       188 +              new_tokens = []
+       189 +              i = 0
+       190 +              while i < len(tokens):
+       191 +                  if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       192 +                      new_tokens.append(next_id)
+       193 +                      i += 2
+       194 +                  else:
+       195 +                      new_tokens.append(tokens[i])
+       196 +                      i += 1
+       197 +              tokens = new_tokens
+       198 +              next_id += 1
+       199 +  
+       200 +          return tokens
+       201 +  
+       202 +      def encode(self, text):
+       203 +          """
+       204 +          BPE 编码：用学到的合并规则将文本转为 token id 序列。
+       205 +  
+       206 +          编码过程（贪心）：
+       207 +            1. 文本 -> 字节序列
+       208 +            2. 按合并规则顺序（先学到的先应用），依次尝试合并相邻 token
+       209 +            3. 无法再合并时停止，返回 token id 列表
+       210 +          """
+       211 +          tokens = list(text.encode("utf-8"))
+       212 +  
+       213 +          for step, (id_a, id_b) in enumerate(self.merges):
+       214 +              new_id = 256 + step  # 这次合并产生的新 token id
+       215 +              new_tokens = []
+       216 +              i = 0
+       217 +              merged = False
+       218 +              while i < len(tokens):
+       219 +                  if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       220 +                      new_tokens.append(new_id)
+       221 +                      i += 2
+       222 +                      merged = True
+       223 +                  else:
+       224 +                      new_tokens.append(tokens[i])
+       225 +                      i += 1
+       226 +              if merged:
+       227 +                  tokens = new_tokens
+       228 +                  a_str = self.id_to_bytes[id_a].decode("utf-8", errors="replace")
+       229 +                  b_str = self.id_to_bytes[id_b].decode("utf-8", errors="replace")
+       230 +                  new_str = self.id_to_bytes[new_id].decode("utf-8", errors="replace")
+       231 +                  print("    应用规则 %d: %r + %r -> %r  => tokens: %s" % (
+       232 +                      step + 1, a_str, b_str, new_str, tokens))
+       233 +  
+       234 +          return tokens
+       235 +  
+       236 +      def decode(self, token_ids):
+       237 +          """
+       238 +          BPE 解码：token id 序列 -> 字节 -> 字符串。
+       239 +  
+       240 +          解码极其简单：把每个 token id 对应的字节串拼接起来，再按 UTF-8 解码。
+       241 +          这就是字节级 BPE 的优雅之处——编码和解码都是确定性的。
+       242 +          """
+       243 +          result = b""
+       244 +          for tid in token_ids:
+       245 +              result += self.id_to_bytes[tid]
+       246 +          return result.decode("utf-8", errors="replace")
+       247 +  
+       248 +  
+       249    def test_bpe_training_manual():
+       250        """
+       251        用极简语料手动演示 BPE 训练的完整过程。
+       252    
+       253 -      输入: "low lower low" (包含重复的 "low"，BPE 会学到合并规则)
+       253 +      输入: "low lower low" — "lo" 出现 3 次，"ow" 出现 3 次，是最常见的字节对
+       254        """
+       255        print("\n" + "=" * 70)
+       256        print("BPE 训练手动演示")
+     ...
+       200        print("=" * 70)
+       201    
+       202        text = "low lower low"
+       203 -      num_merges = 10
+       204 -  
+       203        byte_list = list(text.encode('utf-8'))
+       204 -      hex_repr = lambda b: chr(b) if 32 <= b < 127 else f'\\x{b:02x}'
+       204 +      hex_repr = lambda b: chr(b) if 32 <= b < 127 else '\\x%02x' % b
+       205        char_repr = [hex_repr(b) for b in byte_list]
+       206 -      print(f"\n初始字节序列 ({len(byte_list)} 个字节):")
+       207 -      print(f"  {byte_list}")
+       208 -      print(f"  对应字符: {char_repr}")
+       206    
+       207 -      print(f"\n--- 执行 {num_merges} 次 BPE 合并 ---")
+       208 -      vocab, merges, final_tokens = bpe_train_simple(text, num_merges)
+       207 +      print("\n初始字节序列 (%d 个字节):" % len(byte_list))
+       208 +      print("  %s" % byte_list)
+       209 +      print("  对应字符: %s" % char_repr)
+       210    
+       211 -      print(f"\n训练完成后:")
+       212 -      print(f"  词表大小: {len(vocab)} (256 基础 + {len(merges)} 合并)")
+       213 -      print(f"  最终 token 序列长度: {len(final_tokens)} (从 {len(text.encode('utf-8'))} 个字节压缩而来)")
+       211 +      print("\n--- 执行 8 次 BPE 合并 ---")
+       212 +      tok = MiniBPETokenizer()
+       213 +      final_tokens = tok.train(text, 8)
+       214    
+       215 -      # 验证 "low" 作为一个整体被编码
+       216 -      # 经过足够多次合并后，"l"+"o"+"w" 应该被合并成单个 token
+       217 -      # "low" 出现了 3 次，是最常见的子串，所以应该被优先合并
+       215 +      print("\n训练完成后:")
+       216 +      print("  词表大小: %d (256 基础 + %d 合并)" % (tok.vocab_size, len(tok.merges)))
+       217 +      print("  最终 token 序列长度: %d (从 %d 个字节压缩而来)" % (
+       218 +          len(final_tokens), len(text.encode('utf-8'))))
+       219    
+       220 +      # 验证解码能还原原文
+       221 +      decoded = tok.decode(final_tokens)
+       222 +      assert decoded == text, "解码结果不匹配: %r != %r" % (decoded, text)
+       223 +      print("  解码验证: %r -> %r (正确!)" % (final_tokens, decoded))
+       224    
+       225 +  
+       226    def test_bpe_training_meaningful_corpus():
+       227        """
+       228        用一个更有意义的迷你语料演示 BPE 如何逐步构建词表。
+       229    
+       230        语料: "the cat sat on the mat and the cat ate the rat"
+       231 -      这个语料有大量重复的常见英文单词。
+       231 +      观察哪些字节对最先被合并（高频对优先）。
+       232        """
+       233        print("\n" + "=" * 70)
+       234        print("BPE 训练演示 — 有意义的语料")
+     ...
+       235    
+       236        text = "the cat sat on the mat and the cat ate the rat"
+       237        num_merges = 20
+       238 -  
+       238        initial_len = len(text.encode("utf-8"))
+       239 -      print(f"\n初始: {initial_len} 个字节 = {initial_len} 个 token")
+       239    
+       240 -      print(f"\n--- 执行 {num_merges} 次 BPE 合并 ---")
+       241 -      # bpe_train_simple 已内置打印，这里只需调用
+       242 -      final_tokens = bpe_train_simple(text, num_merges)[2]
+       240 +      print("\n初始: %d 个字节 = %d 个 token" % (initial_len, initial_len))
+       241 +      print("\n--- 执行 %d 次 BPE 合并 ---" % num_merges)
+       242    
+       243 -      print(f"\n最终: {len(final_tokens)} 个 token")
+       244 -      print(f"压缩率: {initial_len / len(final_tokens):.2f}x")
+       243 +      tok = MiniBPETokenizer()
+       244 +      final_tokens = tok.train(text, num_merges)
+       245    
+       246 -      # "at" 在 "cat", "sat", "mat", "ate", "rat" 中都出现 (6 次)，应最先被合并
+       247 -      # 接着 "the" 相关的字节对会逐步被合并
+       246 +      print("\n最终: %d 个 token" % len(final_tokens))
+       247 +      print("压缩率: %.2fx" % (initial_len / len(final_tokens)))
+       248    
+       249 +      # "at" 在 cat, sat, mat, ate, rat 中都出现，频率最高，应最先被合并
+       250 +      # 接着 "th" 或 "he" 等高频对会被合并
+       251    
+       252 -  def test_bpe_encoding_with_merges():
+       252 +  
+       253 +  # =============================================================================
+       254 +  # 第四步：演示编码和解码的往返一致性
+       255 +  # =============================================================================
+       256 +  
+       257 +  def test_bpe_encode_decode_roundtrip():
+       258        """
+       259 -      演示 BPE 编码（推理）过程：用学到的合并规则将新文本编码为 token id。
+       259 +      演示 BPE 编码 -> 解码的往返一致性。
+       260    
+       261 -      BPE 编码是一个贪心过程：
+       262 -      1. 将输入文本转为字节序列
+       263 -      2. 按照学到的合并规则顺序，依次尝试合并相邻 token
+       264 -      3. 最终得到的 token 序列就是编码结果
+       261 +      这是字节级 BPE 的核心保证：encode(decode(text)) == text，永远成立。
+       262        """
+       263        print("\n" + "=" * 70)
+       264 -      print("BPE 编码（推理）演示")
+       264 +      print("BPE 编码 <-> 解码 往返一致性")
+       265        print("=" * 70)
+       266    
+       267 -      # 先在一个语料上训练
+       268 -      train_text = "the cat sat on the mat"
+       269 -      print(f"训练语料: {train_text!r}")
+       267 +      # 在一个语料上训练
+       268 +      train_text = "the cat sat on the mat and the cat ate the rat"
+       269 +      tok = MiniBPETokenizer()
+       270 +      tok.train(train_text, 20)
+       271    
+       272 -      vocab, merges, _ = bpe_train_simple(train_text, 15)
+       273 -  
+       274 -      # 现在，用学到的合并规则来编码一个新文本
+       272 +      # 用学到的规则编码一个新文本
+       273        test_text = "the cat"
+       274 -      print(f"\n编码新文本: {test_text!r}")
+       274 +      print("\n编码文本: %r" % test_text)
+       275 +      print("编码过程:")
+       276 +      token_ids = tok.encode(test_text)
+       277    
+       278 -      # 编码过程：从字节开始，按顺序应用合并规则
+       279 -      tokens = list(test_text.encode("utf-8"))
+       280 -      # 构建 id -> bytes 的反向映射
+       281 -      bytes_to_id = {v: k for k, v in vocab.items()}
+       278 +      print("\n解码:")
+       279 +      decoded = tok.decode(token_ids)
+       280 +      print("  token_ids: %s" % token_ids)
+       281 +      print("  解码结果: %r" % decoded)
+       282    
+       283 -      print(f"\n初始字节: {tokens}")
+       283 +      # 验证往返一致性
+       284 +      assert decoded == test_text, "往返编码失败!"
+       285 +      print("  往返一致性验证: 通过!")
+       286    
+       287 -      for step, (id_a, id_b) in enumerate(merges):
+       288 -          # 尝试在当前 token 序列中应用这条合并规则
+       289 -          new_tokens = []
+       290 -          i = 0
+       291 -          merged_any = False
+       292 -          while i < len(tokens):
+       293 -              if i < len(tokens) - 1 and tokens[i] == id_a and tokens[i + 1] == id_b:
+       294 -                  # 找到匹配的合并对
+       295 -                  new_id = bytes_to_id[vocab[id_a] + vocab[id_b]] if False else None
+       296 -                  # new_id 就是 id_a + id_b 合并产生的新 token id
+       297 -                  # 在我们的 bpe_train_simple 中，合并产生的 id 是 256 + step
+       298 -                  new_id = 256 + step
+       299 -                  new_tokens.append(new_id)
+       300 -                  i += 2
+       301 -                  merged_any = True
+       302 -              else:
+       303 -                  new_tokens.append(tokens[i])
+       304 -                  i += 1
+       287    
+       288 -          if merged_any:
+       289 -              a_str = vocab[id_a].decode("utf-8", errors="replace") if isinstance(id_a, int) and id_a < 256 else "?"
+       290 -              b_str = vocab[id_b].decode("utf-8", errors="replace") if isinstance(id_b, int) and id_b < 256 else "?"
+       291 -              # 对于非单字节 token，需要查看 id_to_bytes 映射
+       292 -              tokens = new_tokens
+       293 -              print(f"  应用合并 {step + 1}: id={id_a} + id={id_b} -> tokens: {tokens}")
+       294 -  
+       295 -      print(f"\n最终 token ids: {tokens}")
+       296 -  
+       297 -  
+       288    # =============================================================================
+       289 -  # 第四步：理解为什么需要预分词
+       289 +  # 第五步：理解为什么需要预分词
+       290    # =============================================================================
+       291 -  # 没有预分词的话，BPE 可能会产生奇怪的合并。
+       292 -  # 预分词确保 BPE 只在"词内"合并，不会跨越词边界。
+       291    
+       292    def test_why_pretokenization_matters():
+       293        """
+       294        演示预分词的重要性。
+       295    
+       296 -      没有预分词时：
+       297 -        "ab cd ab cd" -> BPE 可能学到合并 "d a"（跨词边界）
+       298 -        这导致 "d" 和 "a" 总是被一起处理，即使它们属于不同的词
+       296 +      没有预分词时，BPE 可能学到跨"词"的合并。
+       297 +      例如 "low lower" 中 "w" 和空格 " " 总是相邻，可能被合并为 "w "。
+       298 +      但 "w " 作为一个 token 没有语义意义——它只是碰巧相邻。
+       299    
+       300 -      有预分词时：
+       301 -        ["ab", " cd", " ab", " cd"] -> BPE 只在每个片段内部合并
+       302 -        "d" 和 "a" 不可能被合并（它们在不同的片段中）
+       300 +      预分词把 "low" 和 " lower" 分成不同片段，避免这种问题。
+       301        """
+       302        print("\n" + "=" * 70)
+       303        print("预分词的重要性")
+       304        print("=" * 70)
+       305    
+       306 -      # 没有预分词的情况
+       307 -      text_no_pre = "ab cd ab cd"
+       308 -      print(f"\n没有预分词的输入: {text_no_pre!r}")
+       309 -      vocab_no_pre, merges_no_pre, tokens_no_pre = bpe_train_simple(text_no_pre, 5)
+       306 +      # 没有预分词：直接在整个文本上训练 BPE
+       307 +      text = "ab cd ab cd"
+       308 +      print("\n输入: %r (无预分词，直接在字节上训练)" % text)
+       309    
+       310 -      # 注意观察合并结果中是否有跨词的合并
+       311 -      for i, (a, b) in enumerate(merges_no_pre):
+       312 -          a_str = a.decode("utf-8", errors="replace")
+       313 -          b_str = b.decode("utf-8", errors="replace")
+       314 -          is_cross_word = (a_str.strip() != a_str) or (b_str.strip() != b_str)
+       315 -          flag = " <-- 跨词合并!" if is_cross_word else ""
+       316 -          print(f"  合并 {i + 1}: {a_str!r} + {b_str!r}{flag}")
+       310 +      tok = MiniBPETokenizer()
+       311 +      tok.train(text, 5)
+       312    
+       313 +      print("\n学到的合并规则:")
+       314 +      for i, (id_a, id_b) in enumerate(tok.merges):
+       315 +          a_str = tok.id_to_bytes[id_a].decode("utf-8", errors="replace")
+       316 +          b_str = tok.id_to_bytes[id_b].decode("utf-8", errors="replace")
+       317 +          print("  %d. id=%d(%r) + id=%d(%r)" % (i + 1, id_a, a_str, id_b, b_str))
+       318    
+       319 +  
+       320 +  def test_bpe_merge_priority():
+       321 +      """
+       322 +      演示 BPE 合并的优先级概念。
+       323 +  
+       324 +      频率最高的字节对最先被合并。
+       325 +      合并后，新的 token 可以参与更高层的合并。
+       326 +  
+       327 +      例：语料 "aab abb"
+       328 +        字节: a a b   a b b
+       329 +        对:  aa=1, ab=2, b_=1, _a=1, bb=1
+       330 +        首次合并: ab (频率=2，最高)
+       331 +        合并后: a [ab]   [ab] b
+       332 +        对:  a[ab]=1, [ab]b=1, b_=1, _a=1  (注意 aa 已被消耗)
+       333 +      """
+       334 +      print("\n" + "=" * 70)
+       335 +      print("BPE 合并优先级")
+       336 +      print("=" * 70)
+       337 +  
+       338 +      text = "aab abb"
+       339 +      print("输入: %r" % text)
+       340 +  
+       341 +      # 先手动统计初始字节对频率
+       342 +      text_bytes = list(text.encode("utf-8"))
+       343 +      pairs = collections.Counter()
+       344 +      for i in range(len(text_bytes) - 1):
+       345 +          pair = (chr(text_bytes[i]), chr(text_bytes[i + 1]))
+       346 +          pairs[pair] += 1
+       347 +  
+       348 +      print("\n初始字节对频率:")
+       349 +      for pair, count in pairs.most_common():
+       350 +          print("  %r: 频率=%d" % (pair, count))
+       351 +  
+       352 +      print("\n--- 训练 3 次合并 ---")
+       353 +      tok = MiniBPETokenizer()
+       354 +      tokens = tok.train(text, 3)
+       355 +  
+       356 +      # 验证第一次合并是 (a, b) 因为频率最高
+       357 +      id_a, id_b = tok.merges[0]
+       358 +      a_byte = tok.id_to_bytes[id_a]
+       359 +      b_byte = tok.id_to_bytes[id_b]
+       360 +      assert a_byte == b"a" and b_byte == b"b", \
+       361 +          "首次合并应该是 (a, b)，实际是 (%r, %r)" % (a_byte, b_byte)
+       362 +      print("\n验证通过: 首次合并确实是 (a, b)，因为频率=2 是最高的")
+       363 +  
+       364 +  
+       365    # =============================================================================
+       366 -  # 第五步：测试 nanochat 的实际分词器接口
+       366 +  # 第六步：测试 nanochat 的实际分词器（如可用）
+       367    # =============================================================================
+       368 -  # 以下测试需要预训练的分词器文件（~/.cache/nanochat/tokenizer/tokenizer.pkl）
+       369 -  # 如果没有，这些测试会被跳过。
+       368    
+       369    def test_tokenizer_encode_decode():
+       370        """
+       371 -      测试实际的 RustBPETokenizer：编码 -> 解码的往返一致性。
+       371 +      测试 GPT-4 风格分词器的编码/解码（使用 tiktoken 的 cl100k_base）。
+       372        """
+       373        pytest.importorskip("tiktoken")
+       374 -      pytest.importorskip("rustbpe")
+       374    
+       375 -      # 尝试用 tiktoken 的 GPT-4 编码器（不需要本地训练好的分词器）
+       376 -      # 这里用 cl100k_base (ChatGPT 使用的编码) 作为演示
+       375        try:
+       376            import tiktoken
+       377            enc = tiktoken.get_encoding("cl100k_base")
+     ...
+       380        for text in test_cases:
+       381            ids = enc.encode(text, allowed_special=set())
+       382            decoded = enc.decode(ids)
+       383 -          assert decoded == text, f"往返编码失败: {text!r} -> {ids} -> {decoded!r}"
+       383 +          assert decoded == text, "往返编码失败: %r -> %s -> %r" % (text, ids, decoded)
+       384    
+       385 -          # 显示每个 token 的内容
+       385            tokens_info = []
+       386            for token_id in ids:
+       387 -              token_bytes = enc.decode([token_id])
+       388 -              tokens_info.append(f"{token_bytes!r}(id={token_id})")
+       387 +              token_bytes_str = enc.decode([token_id])
+       388 +              tokens_info.append("%r(id=%d)" % (token_bytes_str, token_id))
+       389    
+       390            original_bytes = len(text.encode("utf-8"))
+       391 -          print(f"\n  输入 ({original_bytes} 字节): {text!r}")
+       392 -          print(f"  编码为 {len(ids)} 个 token:")
+       391 +          print("\n  输入 (%d 字节): %r" % (original_bytes, text))
+       392 +          print("  编码为 %d 个 token:" % len(ids))
+       393            for info in tokens_info:
+       394 -              print(f"    {info}")
+       395 -          print(f"  压缩率: {original_bytes / len(ids):.2f} 字节/token")
+       394 +              print("    %s" % info)
+       395 +          print("  压缩率: %.2f 字节/token" % (original_bytes / len(ids)))
+       396    
+       397    
+       398 -  def test_tokenizer_byte_fallback():
+       399 -      """
+       400 -      演示字节回退机制：任何字节序列都能被编码，不会出现 unknown token。
+       401 -  
+       402 -      这是字节级 BPE 相比传统 BPE（字符级）的关键优势。
+       403 -      """
+       404 -      pytest.importorskip("tiktoken")
+       405 -  
+       406 -      try:
+       407 -          import tiktoken
+       408 -          enc = tiktoken.get_encoding("cl100k_base")
+       409 -      except Exception:
+       410 -          pytest.skip("tiktoken cl100k_base encoding not available")
+       411 -  
+       412 -      # 极端测试：随机字节序列
+       413 -      random_bytes = bytes(range(256))  # 所有 256 种可能的字节值
+       414 -      text = random_bytes.decode("utf-8", errors="replace")
+       415 -  
+       416 -      # 一定能编码（不会报错）
+       417 -      ids = enc.encode(text, allowed_special=set())
+       418 -      decoded = enc.decode(ids)
+       419 -  
+       420 -      print("\n=== 字节回退机制 ===")
+       421 -      print(f"  输入: 256 种不同的字节值")
+       422 -      print(f"  编码为: {len(ids)} 个 token")
+       423 -      print(f"  没有任何 'unknown token' 错误!")
+       424 -  
+       425 -  
+       426 -  def test_bpe_merge_priority():
+       427 -      """
+       428 -      演示 BPE 合并的优先级概念：先学到的合并规则优先级更高。
+       429 -  
+       430 -      在编码时，总是先尝试应用编号最小的（最先学到的）合并规则。
+       431 -      这确保了全局最优的贪心编码。
+       432 -      """
+       433 -      print("\n" + "=" * 70)
+       434 -      print("BPE 合并优先级")
+       435 -      print("=" * 70)
+       436 -  
+       437 -      # 语料: "aab abb" — "ab" 出现 3 次，"aa" 出现 1 次，"bb" 出现 1 次
+       438 -      text = "aab abb"
+       439 -      print(f"输入: {text!r}")
+       440 -      print(f"初始字节: {list(text.encode('utf-8'))}")
+       441 -      print(f"字节对频率:")
+       442 -      pairs = collections.Counter()
+       443 -      text_bytes = list(text.encode("utf-8"))
+       444 -      for i in range(len(text_bytes) - 1):
+       445 -          pair = (chr(text_bytes[i]), chr(text_bytes[i + 1]))
+       446 -          pairs[pair] += 1
+       447 -          print(f"  {pair}: 频率={pairs[pair]}")
+       448 -  
+       449 -      vocab, merges, tokens = bpe_train_simple(text, 3)
+       450 -  
+       451 -      # 第一次合并一定是 ('a', 'b') 因为频率最高（3 次）
+       452 -      a, b = merges[0]
+       453 -      assert a == b"a" and b == b"b", f"首次合并应该是 ('a','b')，实际是 ({a!r},{b!r})"
+       454 -      print(f"\n  首次合并: {a.decode()!r} + {b.decode()!r}  (频率最高的对)")
+       455 -  
+       456 -  
+       398    # =============================================================================
+       399 -  # 第六步：BPE 核心概念总结
+       399 +  # 第七步：BPE 核心概念总结
+       400    # =============================================================================
+       401    
+       402    def test_bpe_concept_summary():
+  ⎿  Found 4 new diagnostic issues in 1 file (ctrl-o to expand)
+
+⏺ Bash(python -m pytest tests/test_bpe_explained.py -v -s --tb=short 2>&1) timeout: 1m 0s
+  ⎿  ============================= test session starts ==============================                                      
+     platform darwin -- Python 3.11.5, pytest-7.4.0, pluggy-1.0.0 -- /Volumes/zxh-nvme/program_install/anaconda3/bin/python
+     cachedir: .pytest_cache
+     … +213 lines (ctrl+o to expand)
+
+⏺ 所有 9 个测试通过，1 个跳过（tiktoken 未安装）。
+
+⏺ 测试文件已写好在 tests/test_bpe_explained.py，9 个测试全部通过。下面是 BPE 分词过程的详细解释：
+
+  ---
+  BPE 分词器原理详解
+
+  整体流程
+
+  原始文本 → 预分词(正则切片段) → 字节化 → BPE训练/编码 → token id 列表
+
+  第一步：预分词 (Pre-tokenization)
+
+  BPE 不会直接在整个文本的字节上操作，而是先用正则把文本切成"片段"。nanochat 用的是 GPT-4 风格的正则（nanochat/tokenizer.py:30）：
+
+  "Hello world! I'm learning."
+  → ["Hello", " world", "!", " I", "'m", " learning", "."]
+
+  每个片段是 BPE 的独立工作单元——合并只发生在片段内部，不会跨片段。这避免了把词尾和词首的字节合并在一起（比如 "world!" 中的 "d" 和 "!" 不会被合并）。
+
+  第二步：字节级初始化
+
+  BPE 从 256 个单字节 token 开始（0x00-0xFF），覆盖所有可能的字节值：
+
+  | 字符  | UTF-8 字节             | 初始 token 数 |
+  |-----|----------------------|------------|
+  | a   | [97]                 | 1          |
+  | 你   | [228, 189, 160]      | 3          |
+  | 🌍  | [240, 159, 140, 141] | 4          |
+
+  这就是"字节级 BPE"——任何文本都能被编码，永远不会出现 unknown token。
+
+  第三步：BPE 训练（核心算法）
+
+  训练过程非常简单，就是一个循环：
+
+  1. 统计所有相邻 token 对的频率
+  2. 找到频率最高的对
+  3. 把这个对合并为一个新 token，加入词表
+  4. 在文本中替换所有出现该对的地方
+  5. 重复直到词表达到目标大小（nanochat 默认 32K）
+
+  从测试输出可以清晰看到这个过程（以 "low lower low" 为例）：
+
+  初始: [l, o, w, ' ', l, o, w, e, r, ' ', l, o, w]  (13 个 token)
+
+  合并 1: 'l' + 'o' -> 'lo'        (出现 3 次，最高频)
+  合并 2: 'lo' + 'w' -> 'low'      (出现 3 次)
+  合并 3: ' ' + 'low' -> ' low'    (出现 2 次)
+  合并 4: 'low' + ' low' -> 'low low'  (出现 1 次)
+  ...继续合并直到只剩 1 个 token: [262] -> 'low lower low'
+
+  注意：频率最高的对最先合并。这就是 BPE 的全部——一个贪心统计+合并的过程。
+
+  第四步：编码（推理）
+
+  编码时，把新文本转为字节，然后按训练时学到的合并规则顺序依次尝试合并：
+
+  "the cat" 的编码过程（在 "the cat sat on the mat..." 上训练的规则）：
+
+  初始字节: [t, h, e, ' ', c, a, t]
+  规则 1: 'a' + 't' -> 'at'     => [t, h, e, ' ', c, at]
+  规则 2: 'e' + ' ' -> 'e '     => [t, h, e , c, at]
+  规则 3: 't' + 'h' -> 'th'     => [th, e , c, at]
+  规则 4: 'th' + 'e ' -> 'the ' => [the , c, at]
+  规则 6: 'the ' + 'c' -> 'the c' => [the c, at]
+
+  最终: [261, 256]  (2 个 token)
+
+  第五步：解码
+
+  解码极其简单——把每个 token id 对应的字节串拼接起来，再按 UTF-8 解码：
+
+  [261, 256] -> bytes_of(261) + bytes_of(256) -> b'the c' + b'at' -> b'the cat' -> "the cat"
+
+  往返一致性永远成立：decode(encode(text)) == text。
+
+  nanochat 的实现架构
+
+  训练: rustbpe (Rust, 快速)  →  学到合并规则
+  推理: tiktoken (C, 极快)    →  用合并规则编码
+
+  RustBPETokenizer.train_from_iterator() 在 nanochat/tokenizer.py:171 中调用 rustbpe 训练，然后把结果转换为 tiktoken 的 Encoding 对象用于高效推理。特殊 token（<|bos|>, <|user_start|> 等）在训练后追加到词表末尾。
+
+⏺ 测试文件在 tests/test_bpe_explained.py，你可以随时用 python -m pytest tests/test_bpe_explained.py -v -s 重新运行，观察每一步的详细输出。
+
+
+
